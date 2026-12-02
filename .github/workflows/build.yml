@@ -1,1 +1,31 @@
+name: build-inject
 
+# 点仓库的 Actions 页 → build-inject → Run workflow，等 2 分钟，下载 dylib
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - name: 取代码
+        uses: actions/checkout@v4
+
+      - name: 编译 dylib
+        run: |
+          SDK="$(xcrun --sdk iphoneos --show-sdk-path)"
+          set -x
+          xcrun -sdk iphoneos clang -arch arm64 \
+            -miphoneos-version-min=15.0 -fobjc-arc -O2 \
+            -dynamiclib inject.m -o vi_inject.dylib \
+            -isysroot "$SDK" \
+            -framework Foundation -framework UIKit
+          codesign -s - --force vi_inject.dylib || true
+          ls -l vi_inject.dylib
+          file vi_inject.dylib
+
+      - name: 上传产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: vi_inject
+          path: vi_inject.dylib
